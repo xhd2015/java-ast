@@ -57,7 +57,7 @@ func TestCollectLineFacts_table(t *testing.T) {
 				"    }\n" +
 				"}\n",
 			empty:      nil,
-			noBytecode: []int{1, 2, 3, 4, 7},
+			noBytecode: []int{1, 2, 3, 4, 6, 7},
 		},
 		{
 			name: "constant field vs call initializer",
@@ -124,9 +124,16 @@ public final class DemoApplication {
 	}
 	// JaCoCo nrs for this file are [10, 11, 12]. Those must not be
 	// empty or no-bytecode.
-	for _, line := range []int{10, 11, 12} {
+	for _, line := range []int{10, 11} {
 		if contains(got.Empty, line) || contains(got.NoBytecode, line) {
 			t.Errorf("line %d should be executable, empty=%v noBytecode=%v", line, got.Empty, got.NoBytecode)
+		}
+	}
+	// A closing brace that carries its own line has no probe: JaCoCo lists
+	// 10..12 for the statements, never the method brace or the type brace.
+	for _, line := range []int{12, 13} {
+		if !contains(got.NoBytecode, line) {
+			t.Errorf("brace line %d should be no-bytecode, got %v", line, got.NoBytecode)
 		}
 	}
 	if !contains(got.NoBytecode, 1) || !contains(got.NoBytecode, 4) || !contains(got.NoBytecode, 13) {

@@ -81,14 +81,9 @@ func markDefaultChannel(file *parser.File, hasCode []bool) {
 func markExecutable(tree antlr.Tree, exec []bool) {
 	walk(tree, func(node antlr.ParseTree) {
 		switch n := node.(type) {
-		case *parser.BlockContext:
-			markNonEmptyBlock(exec, n)
 		case *parser.BlockStatementContext:
-			markRange(exec, n)
+			markStatement(exec, n)
 		case *parser.ClassBodyDeclarationContext:
-			if n.Block() != nil {
-				markNonEmptyBlock(exec, n.Block())
-			}
 			if member := n.MemberDeclaration(); member != nil {
 				if field, ok := member.FieldDeclaration().(*parser.FieldDeclarationContext); ok && field != nil && !isCompileTimeConstantField(n, field) {
 					markRange(exec, field)
@@ -106,31 +101,6 @@ func markExecutable(tree antlr.Tree, exec []bool) {
 			}
 		}
 	})
-}
-
-func markNonEmptyBlock(exec []bool, block parser.IBlockContext) {
-	if block == nil {
-		return
-	}
-	stmts := block.AllBlockStatement()
-	if len(stmts) == 0 {
-		return
-	}
-	for _, st := range stmts {
-		markRange(exec, st)
-	}
-	// JaCoCo assigns the method's last probe to a closing brace that
-	// is not on the signature line.
-	if rbrace := block.RBRACE(); rbrace != nil {
-		line := rbrace.GetSymbol().GetLine()
-		lbraceLine := 0
-		if lbrace := block.LBRACE(); lbrace != nil {
-			lbraceLine = lbrace.GetSymbol().GetLine()
-		}
-		if line > 0 && line < len(exec) && line != lbraceLine {
-			exec[line] = true
-		}
-	}
 }
 
 func isCompileTimeConstantField(body *parser.ClassBodyDeclarationContext, field *parser.FieldDeclarationContext) bool {
@@ -281,5 +251,73 @@ func walk(tree antlr.Tree, fn func(antlr.ParseTree)) {
 	}
 	for i := 0; i < tree.GetChildCount(); i++ {
 		walk(tree.GetChild(i), fn)
+	}
+}
+
+// markStatement marks the lines a statement owns. A nested block statement
+// spans its braces too, but a brace alone carries no probe, so only lines
+// holding a non-brace token count.
+func markStatement(exec []bool, st parser.IBlockStatementContext) {
+	if st == nil {
+		return
+	}
+	ctx, ok := st.(antlr.ParserRuleContext)
+	if !ok {
+		return
+	}
+	start, stop := ctx.GetStart(), ctx.GetStop()
+	if start == nil || stop == nil {
+		return
+	}
+	from, to := start.GetLine(), stop.GetLine()
+	if from == to {
+		markLine(exec, from)
+		return
+	}
+	for line := from; line <= to; line++ {
+		if lineHasNonBraceToken(st, line) {
+			markLine(exec, line)
+		}
+	}
+}
+
+func lineHasNonBraceToken(tree antlr.Tree, line int) bool {
+	found := false
+	walkTree(tree, func(t antlr.Tree) {
+		if found {
+			return
+		}
+		tn, ok := t.(antlr.TerminalNode)
+		if !ok {
+			return
+		}
+		sym := tn.GetSymbol()
+		if sym == nil || sym.GetLine() != line {
+			return
+		}
+		switch sym.GetTokenType() {
+		case parser.JavaParserLBRACE, parser.JavaParserRBRACE,
+			parser.JavaParserLPAREN, parser.JavaParserRPAREN,
+			parser.JavaParserSEMI:
+			return
+		}
+		found = true
+	})
+	return found
+}
+
+func markLine(exec []bool, line int) {
+	if line > 0 && line < len(exec) {
+		exec[line] = true
+	}
+}
+
+func walkTree(tree antlr.Tree, fn func(antlr.Tree)) {
+	if tree == nil {
+		return
+	}
+	fn(tree)
+	for i := 0; i < tree.GetChildCount(); i++ {
+		walkTree(tree.GetChild(i), fn)
 	}
 }
