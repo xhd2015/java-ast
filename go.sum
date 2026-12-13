@@ -1,0 +1,4 @@
+github.com/antlr4-go/antlr/v4 v4.12.0 h1:3PUqNf9OMZZKTeVdCGY+OLAhQx0zbYIvFOxVyXUZuZU=
+github.com/antlr4-go/antlr/v4 v4.12.0/go.mod h1:uYjdSTN4xLF5K9frE3q/Q1tjqQOMwHT5jW4N2Y7hjkc=
+golang.org/x/exp v0.0.0-20230515195305-f3d0a9c9a5cc h1:mCRnTeVUjcrhlRmO0VK8a6k6Rrf6TF9htwo2pJVSjIU=
+golang.org/x/exp v0.0.0-20230515195305-f3d0a9c9a5cc/go.mod h1:V1LtkGg67GoY2N1AnLN78QLrzxkLyJw7RJb1gzOOz9w=
